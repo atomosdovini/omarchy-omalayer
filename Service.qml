@@ -291,6 +291,11 @@ Item {
         function reload(): void { store.rescan() }
         function fold(id: string): void { root.fold(id) }
         function unfold(id: string): void { root.unfold(id, false) }
+        function mode(id: string, mode: string): string {
+            if (["float", "behind", "window"].indexOf(mode) < 0) return "mode: float | behind | window"
+            if (!store.find(id)) return "no note " + id
+            root.setMode(id, mode); return "ok"
+        }
         function status(): string {
             return JSON.stringify({
                 ready: store.ready, notes: store.notes.length, trashed: store.trashed.length,

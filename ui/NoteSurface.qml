@@ -18,7 +18,7 @@ PanelWindow {
     readonly property var theme: service.theme
     readonly property bool alive: !!note
     readonly property bool onTop: alive && (note.mode === "float" || service.peeking)
-    readonly property bool folded: alive && note.folded && note.mode === "float" && !service.overviewOpen
+    readonly property bool folded: alive && note.folded && note.mode === "float"
     readonly property bool editing: alive && service.store.editing === noteId
     readonly property bool hidden: !alive || service.hiddenOn(targetScreen ? targetScreen.name : "")
 

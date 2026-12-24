@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# omalayer: write, find and read OmaLayer notes from a terminal, a script or
+# a coding agent. Notes are plain Markdown files; this script reads and
+# writes them directly and pokes the shell to pick changes up.
+set -euo pipefail
+
+data="${XDG_DATA_HOME:-$HOME/.local/share}/omalayer"
+notes="$data/notes"
+trash="$data/trash"
+
+usage() {
+  cat <<'USAGE'
+Usage: omalayer <command> [args]
+
+Write
+  new [where] [text | -]     add a note (text from args, or stdin with -)
+      where: --global | --workspace NAME | --app CLASS | --project [DIR]
+             default: the git project of the current folder, else global
+  capture clipboard|selection   a note from the clipboard / highlighted text
+  write                      open a new note to type in (like SUPER + N)
+
+Read
+  list [--json]              every note: id, where it lives, title
+  get <id>                   print a note's Markdown
+  search <words>             notes containing the words
+  path                       where the files are
+
+Manage
+  rm <id>                    move a note to the trash (kept 30 days)
+  export <dir>               copy every note into <dir> as Markdown
+  import <file|dir>          turn Markdown files into notes (global)
+
+Screen
+  overview | toggle          the overview / show-or-fold notes here
+USAGE
+}
+
+oneline() { tr '\r\n' '  ' <<<"$1" | sed 's/^ *//; s/ *$//'; }
+
+newid() {
+  local r
+  r=$(tr -dc 'a-z0-9' </dev/urandom | head -c 4 || true)
+  printf '%s-%s' "$(date +%Y%m%d-%H%M%S)" "$r"
+}
+
+touch_index() { mkdir -p "$data"; date +%s%N >"$data/index"; }
+
+write_note() { # id context body
+  local id=$1 ctx=$2 body=$3 now tmp
+  now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+  mkdir -p "$notes" "$trash"
+  tmp=$(mktemp "$notes/.$id.XXXXXX")
+  {
+    printf -- '---\nid: %s\ncreated: %s\nupdated: %s\ncontext: %s\n' "$id" "$now" "$now" "$ctx"
+    printf 'mode: float\nfolded: false\nedge: \ncolor: amber\nmonitor: \nworkspace: \n'
+    printf 'x: 0.6\ny: 0.1\nw: 0.19\nh: 0.27\n---\n'
+    printf '%s' "$body"
+  } >"$tmp"
+  mv -f -- "$tmp" "$notes/$id.md"
+}
+
+field() { sed -n "2,/^---$/{s/^$2: //p}" "$1" | head -n1; }
+body_of() { awk 'n>=2{print; next} /^---$/{n++}' "$1"; }
+title_of() {
+  body_of "$1" | grep -v '^\s*```' | sed -E 's/^\s*(#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|>\s+)//; s/[*_`]//g' | grep -m1 -v '^\s*$' || true
+}
+valid_id() { [[ $1 =~ ^[A-Za-z0-9-]+$ ]] || { echo "not a note id: $1" >&2; exit 2; }; }
+shell_call() { omarchy-shell omalayer "$@" >/dev/null 2>&1 || echo "OmaLayer is not running in the shell (is the plugin enabled?)" >&2; }
+
+cmd="${1:-}"
+[[ $# -gt 0 ]] && shift
+case "$cmd" in
+  ""|-h|--help|help) usage ;;
+
+  new|add)
+    ctx=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --global) ctx="global"; shift ;;
+        --workspace) [[ -n ${2:-} ]] || { echo "--workspace needs a name" >&2; exit 2; }; ctx="workspace $(oneline "$2")"; shift 2 ;;
+        --app) [[ -n ${2:-} ]] || { echo "--app needs a window class" >&2; exit 2; }; ctx="app $(oneline "$2")"; shift 2 ;;
+        --project)
+          dir="$PWD"
+          if [[ -n ${2:-} && ${2:0:1} != - && -d ${2} ]]; then dir=$2; shift; fi
+          root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || { echo "not inside a git repository: $dir" >&2; exit 2; }
+          ctx="project $root"; shift ;;
+        --) shift; break ;;
+        *) break ;;
+      esac
+    done
+    if [[ ${1:-} == - ]]; then text=$(cat; printf x); text=${text%x}; else text="$*"; fi
+    [[ -n ${text//[[:space:]]/} ]] || { echo "nothing to write: omalayer new \"text\"  or  echo text | omalayer new -" >&2; exit 2; }
+    if [[ -z $ctx ]]; then
+      if root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ $root != "$HOME" ]]; then ctx="project $root"; else ctx="global"; fi
+    fi
+    id=$(newid)
+    write_note "$id" "$ctx" "$text"
+    touch_index
+    echo "$id"
+    ;;
+
+  list)
+    shopt -s nullglob
+    files=("$notes"/*.md)
+    if [[ ${1:-} == --json ]]; then
+      for f in "${files[@]}"; do
+        jq -n --arg id "$(field "$f" id)" --arg context "$(field "$f" context)" --arg mode "$(field "$f" mode)" \
+              --arg updated "$(field "$f" updated)" --arg title "$(title_of "$f")" \
+              '{id:$id, context:$context, mode:$mode, updated:$updated, title:$title}'
+      done | jq -s 'sort_by(.updated) | reverse'
+    else
+      for f in "${files[@]}"; do
+        printf '%s\t%s\t%s\n' "$(field "$f" updated)" "$(field "$f" id)" "$(field "$f" context)  ·  $(title_of "$f")"
+      done | sort -r | cut -f2-
+    fi
+    ;;
+
+  get)
+    [[ -n ${1:-} ]] || { echo "omalayer get <id>" >&2; exit 2; }
+    valid_id "$1"
+    [[ -f $notes/$1.md ]] || { echo "no note $1" >&2; exit 1; }
+    body_of "$notes/$1.md"
+    ;;
+
+  search)
+    [[ $# -gt 0 ]] || { echo "omalayer search <words>" >&2; exit 2; }
+    shopt -s nullglob
+    for f in "$notes"/*.md; do
+      if body_of "$f" | grep -qiF -- "$*"; then
+        printf '%s\t%s\n' "$(field "$f" id)" "$(field "$f" context)  ·  $(title_of "$f")"
+      fi
+    done
+    ;;
+
+  rm)
+    [[ -n ${1:-} ]] || { echo "omalayer rm <id>" >&2; exit 2; }
+    valid_id "$1"
+    [[ -f $notes/$1.md ]] || { echo "no note $1" >&2; exit 1; }
+    mkdir -p "$trash"
+    mv -f -- "$notes/$1.md" "$trash/$1.md"
+    touch_index
+    ;;
+
+  export)
+    [[ -n ${1:-} ]] || { echo "omalayer export <dir>" >&2; exit 2; }
+    mkdir -p -- "$1"
+    shopt -s nullglob
+    n=0
+    for f in "$notes"/*.md; do cp -- "$f" "$1/"; n=$((n + 1)); done
+    echo "exported $n notes to $1"
+    ;;
+
+  import)
+    [[ -n ${1:-} ]] || { echo "omalayer import <file|dir>" >&2; exit 2; }
+    shopt -s nullglob
+    if [[ -d $1 ]]; then srcs=("$1"/*.md); else srcs=("$1"); fi
+    n=0
+    for f in "${srcs[@]}"; do
+      [[ -f $f ]] || continue
+      if [[ $(head -n1 "$f") == --- ]] && id=$(field "$f" id) && [[ $id =~ ^[A-Za-z0-9-]+$ ]] && [[ ! -e $notes/$id.md ]]; then
+        mkdir -p "$notes"; cp -- "$f" "$notes/$id.md"          # an OmaLayer export: keep it whole
+      else
+        id=$(newid); write_note "$id" "global" "$(cat -- "$f")"; sleep 0.01
+      fi
+      n=$((n + 1))
+    done
+    touch_index
+    echo "imported $n notes"
+    ;;
+
+  path) echo "$notes" ;;
+  capture)
+    case "${1:-}" in clipboard|selection) shell_call capture "$1" ;; *) echo "omalayer capture clipboard|selection" >&2; exit 2 ;; esac ;;
+  write|overview|toggle) shell_call "$cmd" ;;
+  *) usage >&2; exit 2 ;;
+esac

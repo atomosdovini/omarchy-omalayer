@@ -99,17 +99,29 @@ PanelWindow {
     Rectangle {
         id: scrim
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, theme.darkTheme ? 0.62 : 0.42)
+        color: Qt.rgba(0, 0, 0, theme.darkTheme ? 0.55 : 0.35)
         opacity: ov.open ? 1 : 0
         Behavior on opacity { NumberAnimation { id: fade; duration: 160 } }
         MouseArea { anchors.fill: parent; onClicked: ov.close() }
     }
 
+    // the sheet everything sits on
+    Rectangle {
+        anchors.fill: panel
+        anchors.margins: -28
+        radius: 18
+        color: theme.alpha(theme.bg, 0.96)
+        border.width: 1
+        border.color: theme.alpha(theme.fg, 0.08)
+        opacity: panel.opacity
+        scale: panel.scale
+        MouseArea { anchors.fill: parent }
+    }
+
     Item {
         id: panel
         anchors.fill: parent
-        anchors.margins: Math.round(parent.width * 0.08)
-        anchors.topMargin: Math.round(parent.height * 0.08)
+        anchors.margins: Math.round(Math.min(parent.width, parent.height) * 0.07)
         opacity: ov.open ? 1 : 0
         scale: ov.open ? 1 : 0.985
         Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -120,7 +132,7 @@ PanelWindow {
             id: top
             anchors { left: parent.left; right: parent.right; top: parent.top }
             spacing: 14
-            height: 44
+            height: 40
             Text {
                 text: "⌕"
                 color: theme.accent
@@ -130,7 +142,7 @@ PanelWindow {
             }
             TextInput {
                 id: search
-                width: top.width - 300
+                width: top.width - 50
                 anchors.verticalCenter: parent.verticalCenter
                 color: theme.fg
                 font.family: theme.font
@@ -157,18 +169,19 @@ PanelWindow {
                     }
                 }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: store.notes.length + " notes  ·  ↑↓ Enter  ·  Del  ·  Esc"
-                color: theme.alpha(theme.fg, 0.45)
-                font.family: theme.font
-                font.pixelSize: 12
-            }
+        }
+        Text {
+            id: hint
+            anchors { left: parent.left; top: top.bottom; topMargin: 6; leftMargin: 40 }
+            text: store.notes.length + " notes  ·  ↑↓ choose  ·  Enter open  ·  Del delete  ·  Esc close"
+            color: theme.alpha(theme.fg, 0.42)
+            font.family: theme.font
+            font.pixelSize: 11
         }
 
         Flickable {
             id: grid
-            anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: parent.bottom; topMargin: 24 }
+            anchors { left: parent.left; right: parent.right; top: hint.bottom; bottom: parent.bottom; topMargin: 22 }
             contentHeight: col.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
