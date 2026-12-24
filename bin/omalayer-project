@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Print the git root the focused terminal is in, or nothing.
+# Uses Omarchy's own terminal-cwd lookup; reads /proc only, never the screen.
+set -uo pipefail
+pid="${1:-}"
+[[ -z $pid || $pid =~ ^[0-9]+$ ]] || exit 0
+cwd=$(omarchy-cmd-terminal-cwd ${pid:+"$pid"} 2>/dev/null) || exit 0
+[[ -n $cwd && -d $cwd && $cwd != "$HOME" ]] || exit 0
+root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
+[[ -n $root && $root != "$HOME" ]] && printf '%s\n' "$root"
+exit 0

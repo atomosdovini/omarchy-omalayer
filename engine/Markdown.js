@@ -83,7 +83,7 @@ function render(body, th) {
         if ((m = /^(\s*)[-*+]\s+\[([ xX])\]\s?(.*)$/.exec(l))) {
             var done = m[2] !== " "
             html.push('<p style="margin:0">' + m[1].replace(/ /g, "&nbsp;") + '<a href="check:' + i + '" style="text-decoration:none;color:' + (done ? th.muted : th.accent) + '">'
-                + (done ? "☑" : "☐") + "</a>&nbsp;" + (done ? '<span style="color:' + th.muted + '"><s>' + inline(m[3], th) + "</s></span>" : inline(m[3], th)) + "</p>")
+                + (done ? "■" : "□") + "</a>&nbsp;" + (done ? '<span style="color:' + th.muted + '"><s>' + inline(m[3], th) + "</s></span>" : inline(m[3], th)) + "</p>")
         } else if ((m = /^(#{1,3})\s+(.*)$/.exec(l))) {
             var size = ["x-large", "large", "medium"][m[1].length - 1]
             html.push('<p style="margin:0;font-size:' + size + ';font-weight:600">' + inline(m[2], th) + "</p>")

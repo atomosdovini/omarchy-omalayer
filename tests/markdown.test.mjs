@@ -21,7 +21,7 @@ test("safe links become anchors, others stay text", () => {
 test("checklist lines render as clickable boxes pointing at their line", () => {
   const h = M.render("title\n- [ ] one\n- [x] two", th)
   assert.ok(h.includes('href="check:1"')); assert.ok(h.includes('href="check:2"'))
-  assert.ok(h.includes("☐")); assert.ok(h.includes("☑"))
+  assert.ok(h.includes("□")); assert.ok(h.includes("■"))
 })
 
 test("toggleCheck flips exactly one line", () => {
