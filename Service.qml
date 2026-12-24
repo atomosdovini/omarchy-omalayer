@@ -33,9 +33,31 @@ Item {
 
     // ------------------------------------------------------------ placement
     readonly property var placed: store.ready ? Context.visible(store.notes, desk.env) : []
-    function idsOn(monitor) {
+    // The note being edited lives on its own layer (mapped when editing starts,
+    // so it gets the keyboard); it stays there until its fold animation is over.
+    property string editingShown: ""
+    Connections {
+        target: store
+        function onEditingChanged() {
+            if (store.editing) { lingerEdit.stop(); root.editingShown = store.editing }
+            else lingerEdit.restart()
+        }
+    }
+    Timer { id: lingerEdit; interval: 320; onTriggered: root.editingShown = store.editing }
+    function editIdsOn(monitor) {
+        for (var i = 0; i < placed.length; i++)
+            if (placed[i].monitor === monitor && placed[i].note.id === editingShown) return [editingShown]
+        return []
+    }
+    function idsOn(monitor, top) {
         var out = []
-        for (var i = 0; i < placed.length; i++) if (placed[i].monitor === monitor) out.push(placed[i].note.id)
+        for (var i = 0; i < placed.length; i++) {
+            var p = placed[i]
+            if (p.monitor !== monitor) continue
+            if (top !== undefined && p.note.id === editingShown) continue
+            var onTop = p.note.mode === "float" || root.peeking
+            if (top === undefined || onTop === top) out.push(p.note.id)
+        }
         return out
     }
     readonly property var windowIds: store.notes.filter(function (n) { return n.mode === "window" }).map(function (n) { return n.id })
@@ -229,15 +251,9 @@ Item {
         delegate: Scope {
             id: perScreen
             required property var modelData
-            Variants {
-                model: root.idsOn(perScreen.modelData.name)
-                delegate: NoteSurface {
-                    required property var modelData
-                    service: root
-                    noteId: modelData
-                    targetScreen: perScreen.modelData
-                }
-            }
+            NoteLayer { service: root; targetScreen: perScreen.modelData; above: true; ids: root.idsOn(perScreen.modelData.name, true) }
+            NoteLayer { service: root; targetScreen: perScreen.modelData; above: false; ids: root.idsOn(perScreen.modelData.name, false) }
+            NoteLayer { service: root; targetScreen: perScreen.modelData; above: true; typing: true; ids: root.editIdsOn(perScreen.modelData.name) }
         }
     }
     Variants {

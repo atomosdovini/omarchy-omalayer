@@ -6,7 +6,7 @@ Thanks for helping. Issues and pull requests are welcome.
 
 - `engine/` is plain JavaScript (`.pragma library`) with no Qt in it: the note format, context rules, geometry, the Markdown renderer and settings. All the logic that can be tested lives here.
 - `core/` holds the QML services: `Store` (files on disk), `Desk` (Hyprland events → context) and `Shortcuts` (runtime key binds).
-- `ui/` holds what you see: note cards, the per-screen surfaces, window-mode notes and the overview.
+- `ui/` holds what you see: note cards, one fixed layer per screen (`NoteLayer`) holding its notes (`NoteItem`), window-mode notes and the overview. Notes move inside a layer that never moves or resizes, which keeps dragging and folding smooth.
 - `Service.qml` and `BarWidget.qml` are the plugin's entry points (see `manifest.json`).
 - `bin/omalayer` is the CLI and `bin/omalayer-project` the terminal-to-repo lookup.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Smooth dragging and folding: the notes of a screen now share one layer that never moves or resizes, so a note no longer jumps while you drag it or open it from its tab. Dropping a note glides it onto the edge it snaps to.
+- The note you are typing in gets its own layer, so it always takes the keyboard, and the others never take focus when they appear.
+
 ## 0.1.0 (2026-12-24)
 
 First release.

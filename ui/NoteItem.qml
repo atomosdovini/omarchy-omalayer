@@ -3,16 +3,19 @@ import Quickshell
 import Quickshell.Wayland
 import "../engine/Geometry.js" as Geometry
 
-// One float/behind note on one screen: a layer surface that holds the card,
-// or, folded, a slim tab on the screen edge. While it folds or unfolds the
-// surface covers both places and the card glides between them; only the
-// card (or tab) itself takes clicks.
-PanelWindow {
+// One float/behind note on one screen, inside that screen's NoteLayer: the
+// card, or, folded, a slim tab on the screen edge. The layer never moves or
+// resizes, so dragging and folding only move items (no jumps); `hit` is the
+// part of this note that takes clicks.
+Item {
     id: win
 
     required property var service
     required property string noteId
     required property var targetScreen
+    required property var host
+    readonly property Region hit: Region { item: win.folded && !win.animating ? tab : cardItem }
+    z: editing || live ? 2 : 1
 
     readonly property var note: service.store.find(noteId)
     readonly property var theme: service.theme
@@ -22,8 +25,8 @@ PanelWindow {
     readonly property bool editing: alive && service.store.editing === noteId
     readonly property bool hidden: !alive || service.hiddenOn(targetScreen ? targetScreen.name : "")
 
-    // usable area of the monitor (inside the bar's reserved space)
-    readonly property var area: service.areaOf(targetScreen ? targetScreen.name : "", targetScreen)
+    // the layer covers the monitor's usable area (inside the bar's reserved space)
+    readonly property var area: host.width > 0 ? ({ w: host.width, h: host.height }) : service.areaOf(targetScreen ? targetScreen.name : "", targetScreen)
     readonly property var stored: alive ? Geometry.toPixels(note, area) : ({ x: 0, y: 0, w: 260, h: 200 })
     property var live: null                 // geometry while dragging / resizing
     readonly property var cardRect: live || stored
@@ -40,40 +43,13 @@ PanelWindow {
     onFoldedChanged: { animating = true; settle.restart() }
     Timer { id: settle; interval: 260; onTriggered: win.animating = false }
 
-    readonly property int pad: 30           // room for the shadow
-    function union(a, b) {
-        var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y)
-        return { x: x, y: y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
-    }
-    readonly property var frame: {
-        var r = animating ? union(cardRect, tabRect) : (folded ? tabRect : cardRect)
-        var p = folded && !animating ? 0 : pad
-        var x = Math.max(0, r.x - p), y = Math.max(0, r.y - p)
-        return { x: x, y: y, w: Math.min(area.w - x, r.x + r.w + p - x), h: Math.min(area.h - y, r.y + r.h + p - y) }
-    }
-
-    screen: targetScreen
     visible: !hidden
-    color: "transparent"
-    exclusionMode: ExclusionMode.Normal
-    anchors { top: true; left: true }
-    margins { left: Math.round(frame.x); top: Math.round(frame.y) }
-    implicitWidth: Math.max(1, Math.round(frame.w))
-    implicitHeight: Math.max(1, Math.round(frame.h))
-    WlrLayershell.namespace: "omalayer"
-    WlrLayershell.layer: onTop ? WlrLayer.Top : WlrLayer.Bottom
-    WlrLayershell.keyboardFocus: editing ? (grabFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand) : WlrKeyboardFocus.None
-    mask: Region { item: folded ? tab : cardItem }
-
-    // A note opened from the keyboard takes focus at once, then lets go of
-    // the grab so a click on any window moves focus away again.
-    property bool grabFocus: false
-    onEditingChanged: {
-        if (editing) { grabFocus = false; Qt.callLater(cardItem.focusEditor) }
-    }
+    // geometry glides (fold, unfold, snap) once the note is in place, never on arrival
+    property bool settled: false
+    Timer { running: true; interval: 50; onTriggered: win.settled = true }
+    onEditingChanged: if (editing) Qt.callLater(cardItem.focusEditor)
     // made while its note is being edited (workspace switch, monitor change): load the text first
     Component.onCompleted: if (editing) Qt.callLater(cardItem.focusEditor)
-    Timer { id: ungrab; interval: 180; onTriggered: win.grabFocus = false }
 
     // ------------------------------------------------------------ card
     Binding { when: win.editing; target: win.service; property: "keyboardInNote"; value: cardItem.typingHere }
@@ -96,16 +72,16 @@ PanelWindow {
         canFold: win.alive && win.note.mode === "float"
         showShadow: !win.animating
 
-        x: (win.folded ? win.tabRect.x : win.cardRect.x) - win.frame.x
-        y: (win.folded ? win.tabRect.y : win.cardRect.y) - win.frame.y
+        x: win.folded ? win.tabRect.x : win.cardRect.x
+        y: win.folded ? win.tabRect.y : win.cardRect.y
         width: win.folded ? win.theme.tabWidth : win.cardRect.w
         height: win.folded ? win.tabRect.h : win.cardRect.h
         opacity: win.folded ? 0 : 1
         scale: 1
-        Behavior on x { enabled: win.animating; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: win.animating; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        Behavior on width { enabled: win.animating; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        Behavior on height { enabled: win.animating; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: win.settled && !win.live; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: win.settled && !win.live; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: win.settled && !win.live; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: win.settled && !win.live; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: win.folded ? 200 : 140 } }
 
         onStartEdit: win.service.beginEdit(win.noteId)
@@ -151,8 +127,8 @@ PanelWindow {
         visible: win.folded || win.animating
         opacity: win.folded ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 180 } }
-        x: win.tabRect.x - win.frame.x
-        y: win.tabRect.y - win.frame.y
+        x: win.tabRect.x
+        y: win.tabRect.y
         width: win.tabRect.w
         height: win.tabRect.h
 
