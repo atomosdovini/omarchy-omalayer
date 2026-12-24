@@ -39,3 +39,15 @@ test("taken finds a conflicting bind", () => {
   assert.equal(S.taken(binds, "SUPER + ALT + N"), false)
   assert.equal(S.taken([{ modmask: 64, key: "n", submap: "" }], "SUPER + N"), true)
 })
+
+test("our own bind left by a crashed shell is not 'taken'", () => {
+  const binds = [{ modmask: 64, key: "N", submap: "", description: "OmaLayer: new note" }]
+  assert.equal(S.taken(binds, "SUPER + N"), false)
+  assert.equal(S.taken([{ modmask: 64, key: "N", submap: "", description: "Editor" }], "SUPER + N"), true)
+})
+
+test("ours spots a stale OmaLayer bind so it is replaced, not doubled", () => {
+  const binds = [{ modmask: 72, key: "N", submap: "", description: "OmaLayer: show or fold notes" }]
+  assert.equal(S.ours(binds, "SUPER + ALT + N"), true)
+  assert.equal(S.ours(binds, "SUPER + N"), false)
+})

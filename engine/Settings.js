@@ -46,11 +46,24 @@ function hyprKey(keys) {
     return { mask: mask, key: key }
 }
 
+// an OmaLayer bind on these keys that this shell did not make (a previous shell died)
+function ours(binds, keys) {
+    var want = hyprKey(keys)
+    for (var i = 0; i < binds.length; i++) {
+        var b = binds[i]
+        if ((b.submap || "") === "" && b.modmask === want.mask && String(b.key).toUpperCase() === want.key
+                && String(b.description || "").indexOf("OmaLayer:") === 0) return true
+    }
+    return false
+}
+
 function taken(binds, keys) {
     var want = hyprKey(keys)
     for (var i = 0; i < binds.length; i++) {
         var b = binds[i]
         if ((b.submap || "") !== "") continue
+        // ours, left behind by a shell that died before it could unbind
+        if (String(b.description || "").indexOf("OmaLayer:") === 0) continue
         if (b.modmask === want.mask && String(b.key).toUpperCase() === want.key) return true
     }
     return false

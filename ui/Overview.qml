@@ -20,7 +20,7 @@ PanelWindow {
 
     function toggle() { open ? close() : show() }
     function show() {
-        query = ""; selected = 0
+        search.text = ""; query = ""; selected = 0
         store.rescan()
         open = true
         service.overviewOpen = true

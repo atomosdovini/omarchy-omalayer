@@ -124,6 +124,33 @@ function title(note) {
     return ""
 }
 
+// Heuristic: most non-empty lines look like code (punctuation endings, calls,
+// indentation, keywords, shell commands). Already-fenced text is left alone.
+function looksLikeCode(t) {
+    t = String(t || "")
+    if (/^\s*```/.test(t)) return false
+    var lines = t.split("\n").filter(function (l) { return l.trim() !== "" })
+    if (!lines.length) return false
+    var hits = 0
+    for (var i = 0; i < lines.length; i++) {
+        var l = lines[i]
+        if (/[{};=]\s*$/.test(l) || /^\s{2,}\S/.test(l) || /[A-Za-z_$][\w$.]*\([^)]*\)\s*;?\s*$/.test(l)
+                || /^\s*(def|fn|func|function|const|let|var|import|export|from|class|if|for|while|return|await|async|pub|use|#include|\$|sudo|git|npm|pnpm|yarn|cargo|cd|ls|docker|kubectl)\b/.test(l)
+                || /^\s*[}\])]/.test(l)) hits++
+    }
+    return hits >= Math.max(1, Math.ceil(lines.length * 0.6))
+}
+
+// What to insert when the user pastes `clip` after `before`: code outside a
+// fence gets its own fenced block, on its own line.
+function smartPaste(before, clip) {
+    before = String(before || ""); clip = String(clip || "")
+    var fences = (before.match(/^\s*```/gm) || []).length
+    if (fences % 2 === 1 || !looksLikeCode(clip)) return clip
+    var lead = before === "" || /\n$/.test(before) ? "" : "\n"
+    return lead + "```\n" + clip.replace(/\n+$/, "") + "\n```\n"
+}
+
 function kind(note) {
     var lines = String(note && note.body || "").split("\n")
     var total = 0, checks = 0, code = 0, inFence = false

@@ -63,3 +63,20 @@ test("kind is inferred", () => {
   assert.equal(Note.kind({ body: "```js\nconst a = 1\nlet b\n```" }), "code")
   assert.equal(Note.kind({ body: "just a thought" }), "text")
 })
+
+test("looksLikeCode spots code, not prose", () => {
+  assert.equal(Note.looksLikeCode('await page.click("button")\nawait expect(page).toHaveURL("/d")'), true)
+  assert.equal(Note.looksLikeCode("const x = 1;\nif (x) {\n  run()\n}"), true)
+  assert.equal(Note.looksLikeCode("git rebase -i HEAD~3"), true)
+  assert.equal(Note.looksLikeCode("Buy milk\nCall mom (later)"), false)
+  assert.equal(Note.looksLikeCode("Remember: the meeting moved to 3pm."), false)
+  assert.equal(Note.looksLikeCode("```\nx = 1\n```"), false)
+})
+
+test("smartPaste fences code, leaves prose and code inside a fence alone", () => {
+  const code = 'await page.click("x")\nawait page.goto("/")\n'
+  assert.equal(Note.smartPaste("# T\n", code), '```\nawait page.click("x")\nawait page.goto("/")\n```\n')
+  assert.equal(Note.smartPaste("# T", code), '\n```\nawait page.click("x")\nawait page.goto("/")\n```\n')
+  assert.equal(Note.smartPaste("```\n", code), code)
+  assert.equal(Note.smartPaste("", "just some words"), "just some words")
+})

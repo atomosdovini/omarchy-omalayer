@@ -40,6 +40,7 @@ Item {
                     var keys = sc.settings.keys[name]
                     if (sc.bound[name] === keys) { bound[name] = keys; continue }      // ours, still there
                     if (Settings.taken(binds, keys)) { skipped.push(keys); continue }
+                    if (Settings.ours(binds, keys)) lua.push('hl.unbind("' + keys + '")')
                     lua.push(Settings.luaBind(keys, name, "OmaLayer: " + sc.names[name]))
                     bound[name] = keys
                 }

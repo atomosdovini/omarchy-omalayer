@@ -144,7 +144,7 @@ Item {
         if (!store.ready) return ""
         var mon = desk.focusedMonitor
         var k = idsOn(mon).length % 8
-        var f = placeNew(mon, k, 340, 280)
+        var f = placeNew(mon, k, 380, 290)
         var id = store.create({
             context: ctx || Context.forNew(desk.env),
             body: text || "",
@@ -200,16 +200,9 @@ Item {
             onStreamFinished: {
                 var t = String(text).slice(0, 20000)
                 if (!t.trim()) { root.notify("Nothing to capture", "The " + capturer.kind + " is empty"); return }
-                root.newNote(root.looksLikeCode(t) ? "```\n" + t.replace(/\n+$/, "") + "\n```\n" : t)
+                root.newNote(Note.looksLikeCode(t) ? "```\n" + t.replace(/\n+$/, "") + "\n```\n" : t)
             }
         }
-    }
-    function looksLikeCode(t) {
-        var lines = t.split("\n")
-        if (/^```/.test(t)) return false
-        var hits = 0
-        for (var i = 0; i < lines.length; i++) if (/[{};=]\s*$|^\s{2,}\S|^\s*(def|fn|function|const|let|import|class|if|for|return|\$|sudo|git|npm|cd)\b/.test(lines[i])) hits++
-        return hits >= Math.max(1, Math.ceil(lines.length * 0.4))
     }
 
     // ------------------------------------------------------------ first run

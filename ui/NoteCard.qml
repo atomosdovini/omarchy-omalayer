@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import "../engine/Markdown.js" as Markdown
 import "../engine/Context.js" as Context
 import "../engine/Note.js" as Note
@@ -279,6 +280,18 @@ Item {
                 Keys.onPressed: function (ev) {
                     var ctrl = ev.modifiers & Qt.ControlModifier
                     if (ev.key === Qt.Key_Escape) { ev.accepted = true; card.stopEdit() }
+                    else if (ctrl && !(ev.modifiers & Qt.ShiftModifier) && ev.key === Qt.Key_V) {
+                        // smart paste: code lands in its own fenced block (Ctrl+Shift+V pastes as is)
+                        var clip = String(Quickshell.clipboardText || "")
+                        if (!clip) return
+                        ev.accepted = true
+                        if (selectedText) remove(selectionStart, selectionEnd)
+                        var at = cursorPosition
+                        var ins = Note.smartPaste(text.slice(0, at), clip)
+                        insert(at, ins)
+                        cursorPosition = at + ins.length
+                    }
+                    else if (ctrl && (ev.modifiers & Qt.ShiftModifier) && ev.key === Qt.Key_V) { ev.accepted = true; paste() }
                     else if (ctrl && ev.key === Qt.Key_Period) { ev.accepted = true; card.cycleContext() }
                     else if (ctrl && (ev.modifiers & Qt.ShiftModifier) && ev.key === Qt.Key_Backspace) { ev.accepted = true; card.trash() }
                     else if (ctrl && (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter)) {
