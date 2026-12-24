@@ -1,0 +1,142 @@
+.pragma library
+
+// A note is a Markdown file with a short frontmatter header:
+//
+//   ---
+//   id: 20261224-101500-a1b2
+//   context: workspace 3
+//   mode: float
+//   ...
+//   ---
+//   the body, byte for byte
+//
+// Header values are single-line plain text; the body is never touched.
+
+var palette = ["amber", "sage", "sky", "rose", "lilac", "slate"]
+var modes = ["float", "behind", "window"]
+var kinds = ["global", "workspace", "app", "project"]
+var edges = ["", "left", "right", "top", "bottom"]
+
+function pad(n, w) { var s = String(n); while (s.length < w) s = "0" + s; return s }
+
+function newId(now, rand) {
+    var d = new Date(now)
+    var r = Math.floor((typeof rand === "number" ? rand : Math.random()) * 1679616)
+    return d.getFullYear() + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) + "-"
+        + pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + pad(d.getSeconds(), 2) + "-"
+        + pad(r.toString(36), 4).slice(-4)
+}
+
+function oneLine(v) { return String(v === undefined || v === null ? "" : v).replace(/[\r\n]+/g, " ").trim() }
+function num(v, lo, hi, dflt) {
+    var n = Number(v)
+    if (!isFinite(n)) return dflt
+    return Math.min(hi, Math.max(lo, n))
+}
+
+function sanitize(raw) {
+    raw = raw || {}
+    var ctx = raw.context || {}
+    var kind = kinds.indexOf(ctx.kind) >= 0 ? ctx.kind : "global"
+    var w = num(raw.w, 0.02, 1, 0.2)
+    var h = num(raw.h, 0.02, 1, 0.25)
+    return {
+        id: oneLine(raw.id),
+        created: oneLine(raw.created),
+        updated: oneLine(raw.updated),
+        context: { kind: kind, value: kind === "global" ? "" : oneLine(ctx.value) },
+        mode: modes.indexOf(raw.mode) >= 0 ? raw.mode : "float",
+        folded: raw.folded === true || raw.folded === "true",
+        edge: edges.indexOf(raw.edge) >= 0 ? raw.edge : "",
+        color: palette.indexOf(raw.color) >= 0 ? raw.color : palette[0],
+        monitor: oneLine(raw.monitor),
+        workspace: oneLine(raw.workspace),
+        x: num(raw.x, 0, 1, 0.4),
+        y: num(raw.y, 0, 1, 0.3),
+        w: w,
+        h: h,
+        body: typeof raw.body === "string" ? raw.body : ""
+    }
+}
+
+function create(opts, now) {
+    opts = opts || {}
+    var iso = new Date(now).toISOString()
+    var n = sanitize({
+        id: opts.id || newId(now),
+        created: iso, updated: iso,
+        context: opts.context, mode: opts.mode, body: opts.body,
+        monitor: opts.monitor, workspace: opts.workspace,
+        x: opts.x, y: opts.y, w: opts.w, h: opts.h,
+        color: opts.color
+    })
+    return n
+}
+
+var order = ["id", "created", "updated", "context", "mode", "folded", "edge", "color", "monitor", "workspace", "x", "y", "w", "h"]
+
+function serialize(note) {
+    var n = sanitize(note)
+    var out = "---\n"
+    for (var i = 0; i < order.length; i++) {
+        var k = order[i], v = n[k]
+        if (k === "context") v = n.context.kind + (n.context.value ? " " + n.context.value : "")
+        else if (typeof v === "number") v = Math.round(v * 10000) / 10000
+        out += k + ": " + oneLine(v) + "\n"
+    }
+    return out + "---\n" + n.body
+}
+
+function parse(text) {
+    text = String(text || "")
+    if (text.indexOf("---\n") !== 0) return null
+    var end = text.indexOf("\n---\n", 3)
+    var bodyStart
+    if (end < 0) {
+        if (text.slice(-4) === "\n---") { end = text.length - 4; bodyStart = text.length }
+        else return null
+    } else bodyStart = end + 5
+    var lines = text.slice(4, end).split("\n")
+    var raw = {}
+    for (var i = 0; i < lines.length; i++) {
+        var m = /^([a-z]+):\s?(.*)$/.exec(lines[i])
+        if (m) raw[m[1]] = m[2]
+    }
+    if (!raw.id) return null
+    var c = String(raw.context || "global")
+    var sp = c.indexOf(" ")
+    raw.context = sp < 0 ? { kind: c, value: "" } : { kind: c.slice(0, sp), value: c.slice(sp + 1) }
+    raw.body = text.slice(bodyStart)
+    return sanitize(raw)
+}
+
+function stripMarkers(line) {
+    return line.replace(/^\s*(#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|>\s+|\d+\.\s+)/, "").replace(/[*_`]/g, "").trim()
+}
+
+function title(note) {
+    var lines = String(note && note.body || "").split("\n")
+    for (var i = 0; i < lines.length; i++) {
+        if (/^\s*```/.test(lines[i])) continue
+        var t = stripMarkers(lines[i])
+        if (t) return t
+    }
+    return ""
+}
+
+function kind(note) {
+    var lines = String(note && note.body || "").split("\n")
+    var total = 0, checks = 0, code = 0, inFence = false
+    for (var i = 0; i < lines.length; i++) {
+        var l = lines[i]
+        if (/^\s*```/.test(l)) { inFence = !inFence; continue }
+        if (!l.trim()) continue
+        total++
+        if (inFence) code++
+        else if (/^\s*[-*+]\s+\[[ xX]\]/.test(l)) checks++
+    }
+    if (!total) return "text"
+    if (code / total >= 0.6) return "code"
+    if (checks / total >= 0.5) return "checklist"
+    return "text"
+}
