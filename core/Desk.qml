@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "../engine/Context.js" as Context
 
 // Where you are: the workspace each monitor shows, the focused app, and the
 // git project each workspace's terminal was last in. Driven by Hyprland's
@@ -66,11 +67,9 @@ Item {
         if (desk.isTerminal) desk.lookupProject()
     }
 
-    // Ask which repo the focused terminal is in, for the focused workspace.
-    property string _lookupWs: ""
+    // Ask which repo the focused terminal is in; the answer names the terminal's own workspace.
     function lookupProject() {
         if (!desk.isTerminal || !desk.binDir) return
-        desk._lookupWs = desk.focusedWorkspace
         if (project.running) { desk._again = true; return }
         project.running = true
     }
@@ -80,9 +79,9 @@ Item {
         command: [desk.binDir + "/omalayer-project"]
         stdout: StdioCollector {
             onStreamFinished: {
-                var root = String(text).trim()
-                var ws = desk._lookupWs
-                if (!ws) return
+                var got = Context.parseProject(text, desk.terminalClasses)
+                if (!got) return
+                var ws = got.ws, root = got.root
                 var cur = (desk.store.state.projects || {})[ws] || ""
                 if (cur === root) return
                 var next = {}

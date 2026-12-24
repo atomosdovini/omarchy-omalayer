@@ -284,7 +284,7 @@ Item {
         function toggle(): void { root.toggleAll() }
         function overview(): void { root.toggleOverview() }
         function capture(kind: string): void { root.capture(kind) }
-        function reload(): void { store.rescan() }
+        function reload(): void { store.rescan(); store.reloadSettings() }
         function fold(id: string): void { root.fold(id) }
         function unfold(id: string): void { root.unfold(id, false) }
         function mode(id: string, mode: string): string {

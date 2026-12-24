@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Print the git root the focused terminal is in, or nothing.
-# Uses Omarchy's own terminal-cwd lookup; reads /proc only, never the screen.
+# Print "<workspace>\t<class>\t<git root>" for the focused window (root empty
+# when it is not in a repo). Uses Omarchy's own terminal-cwd lookup; reads
+# /proc only, never the screen. The workspace is the window's own, so a
+# workspace switch racing this lookup cannot pin the repo to the wrong one.
 set -uo pipefail
-pid="${1:-}"
-[[ -z $pid || $pid =~ ^[0-9]+$ ]] || exit 0
-cwd=$(omarchy-cmd-terminal-cwd ${pid:+"$pid"} 2>/dev/null) || exit 0
-[[ -n $cwd && -d $cwd && $cwd != "$HOME" ]] || exit 0
-root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
-[[ -n $root && $root != "$HOME" ]] && printf '%s\n' "$root"
-exit 0
+win=$(hyprctl activewindow -j 2>/dev/null) || exit 0
+pid=$(jq -r '.pid // empty' <<<"$win")
+ws=$(jq -r '.workspace.name // empty' <<<"$win" | tr -d '\t\n')
+cls=$(jq -r '.class // empty' <<<"$win" | tr -d '\t\n')
+[[ $pid =~ ^[0-9]+$ && -n $ws ]] || exit 0
+root=""
+cwd=$(omarchy-cmd-terminal-cwd "$pid" 2>/dev/null) || cwd=""
+if [[ -n $cwd && -d $cwd && $cwd != "$HOME" ]]; then
+  root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || root=""
+  [[ $root == "$HOME" ]] && root=""
+fi
+printf '%s\t%s\t%s\n' "$ws" "$cls" "$root"

@@ -73,3 +73,10 @@ test("label shows Omarchy's per-monitor workspace number, as the bar does", () =
   assert.equal(C.label({ kind: "workspace", value: "10" }), "workspace 10")
   assert.equal(C.label({ kind: "workspace", value: "work" }), "workspace work")
 })
+
+test("parseProject keeps the workspace the terminal is on, not the one focused later", () => {
+  assert.deepEqual(plain(C.parseProject("21\tAlacritty\t/home/u/code/api\n", ["alacritty"])), { ws: "21", root: "/home/u/code/api" })
+  assert.deepEqual(plain(C.parseProject("21\tAlacritty\t\n", ["alacritty"])), { ws: "21", root: "" })
+  assert.equal(C.parseProject("22\tfirefox\t/home/u/x\n", ["alacritty"]), null)
+  assert.equal(C.parseProject("", ["alacritty"]), null)
+})

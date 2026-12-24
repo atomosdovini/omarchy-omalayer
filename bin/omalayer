@@ -32,6 +32,7 @@ Manage
 
 Screen
   overview | toggle          the overview / show-or-fold notes here
+  reload                     re-read notes and settings.json
 USAGE
 }
 
@@ -171,6 +172,6 @@ case "$cmd" in
   path) echo "$notes" ;;
   capture)
     case "${1:-}" in clipboard|selection) shell_call capture "$1" ;; *) echo "omalayer capture clipboard|selection" >&2; exit 2 ;; esac ;;
-  write|overview|toggle) shell_call "$cmd" ;;
+  write|overview|toggle|reload) shell_call "$cmd" ;;
   *) usage >&2; exit 2 ;;
 esac

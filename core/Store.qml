@@ -230,6 +230,8 @@ Item {
             if (raw) store.settings = Settings.normalize(raw)
         }
     }
+    // a settings.json created after start is not watched yet: `omalayer reload` reads it
+    function reloadSettings() { settingsFile.reload() }
     function setSetting(key, value) {
         var s = JSON.parse(JSON.stringify(store.settings))
         s[key] = value

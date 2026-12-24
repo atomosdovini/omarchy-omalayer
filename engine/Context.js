@@ -89,3 +89,13 @@ function label(ctx) {
     }
     return v
 }
+
+// One line from bin/omalayer-project: "<workspace>\t<window class>\t<git root or empty>".
+// Only a terminal's folder counts; the workspace is the one that window is on.
+function parseProject(text, terminalClasses) {
+    var line = String(text || "").split("\n")[0]
+    var parts = line.split("\t")
+    if (parts.length < 3 || !parts[0]) return null
+    if ((terminalClasses || []).indexOf(parts[1].toLowerCase()) < 0) return null
+    return { ws: parts[0], root: parts.slice(2).join("\t").trim() }
+}
