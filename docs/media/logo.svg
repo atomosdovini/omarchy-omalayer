@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" rx="56" fill="#16171f"/>
+  <!-- the layer underneath -->
+  <rect x="78" y="52" width="124" height="132" rx="14" fill="#2a2d3d"/>
+  <rect x="78" y="52" width="9" height="132" rx="4.5" fill="#6fa1d6"/>
+  <!-- the note on top -->
+  <rect x="54" y="78" width="128" height="132" rx="14" fill="#232534" stroke="#33364a" stroke-width="2"/>
+  <rect x="54" y="78" width="10" height="132" rx="5" fill="#e2a84b"/>
+  <rect x="80" y="104" width="76" height="10" rx="5" fill="#e6e7ef"/>
+  <rect x="80" y="130" width="12" height="12" rx="3" fill="none" stroke="#9aa0b8" stroke-width="3"/>
+  <rect x="100" y="132" width="58" height="8" rx="4" fill="#9aa0b8"/>
+  <rect x="80" y="156" width="12" height="12" rx="3" fill="#8db38f"/>
+  <rect x="100" y="158" width="46" height="8" rx="4" fill="#5d6278"/>
+  <!-- the edge tab -->
+  <rect x="226" y="98" width="14" height="60" rx="7" fill="#e2a84b"/>
+</svg>

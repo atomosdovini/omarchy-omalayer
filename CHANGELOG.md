@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 (2026-12-24)
+
+First release.
+
+- Notes that belong somewhere: everywhere, a workspace, an app, or a git project (detected from the focused terminal and remembered per workspace). New notes pick the right one; `Ctrl + .` or the chip moves them.
+- `SUPER + N` new note, `SUPER + ALT + N` fold or show the notes here, `SUPER + ALT + O` overview. Keys are bound at runtime and only if free.
+- Magnetic edge tabs: `Esc` folds a note into a tab on the nearest edge; hover for the title and checklist progress, click to unfold. Notes snap to edges when dragged.
+- Three modes per note: float above windows, pinned behind them on the desktop, or a real Hyprland window.
+- Safe Markdown: headings, emphasis, links, quotes, lists, clickable checklists, fenced code with highlighting and one-click copy. Smart paste puts pasted code in its own block.
+- Overview with search, grouped by context, jump to a note's workspace, and *Recently deleted* (30 days).
+- Ink look that follows the Omarchy theme, and a Paper look.
+- Notes are plain Markdown files in `~/.local/share/omalayer/notes/`, saved continuously and atomically; outside edits apply live; conflicting edits are kept as a separate note.
+- `omalayer` CLI: new (args or stdin), list, get, search, rm, capture, export, import, overview, toggle, reload.
+- Multi-monitor aware, including Omarchy's per-monitor workspace numbering; notes hide over fullscreen windows.
