@@ -29,8 +29,19 @@ Item {
     property var ids: []            // their ids; changes only when one comes or goes
     onNotesChanged: {
         var next = notes.map(function (n) { return n.id }).sort()
-        if (next.join("\n") !== ids.join("\n")) ids = next
+        if (next.join("\n") === ids.join("\n")) return
+        ids = next
+        // Touch only the views of notes that came or went: rebuilding them all
+        // would re-read every file and replay stale text over fresh edits.
+        var want = {}
+        for (var i = 0; i < next.length; i++) want[next[i]] = true
+        for (var j = viewIds.count - 1; j >= 0; j--) {
+            var id = viewIds.get(j).noteId
+            if (want[id]) delete want[id]; else viewIds.remove(j)
+        }
+        for (var nid in want) viewIds.append({ noteId: nid })
     }
+    ListModel { id: viewIds }
     property var trashed: []        // notes in the trash
     property bool ready: false
     property string editing: ""     // id of the note being typed in
@@ -59,8 +70,10 @@ Item {
 
     // ------------------------------------------------------------ edits
     property var _dirty: ({})
-    property var _written: ({})     // id -> text we last wrote, to ignore our own echoes
+    property var _known: ({})       // id -> last few texts read or written: echoes, stale reloads
     property var _views: ({})       // id -> FileView
+    property var _gone: ({})        // ids just trashed: a late save must not bring them back
+    function _learn(id, text) { _known[id] = Note.remember(_known[id], text) }
 
     function create(opts) {
         var n = Note.create(opts, Date.now())
@@ -92,7 +105,7 @@ Item {
             if (!n) continue
             if (!v) { Qt.callLater(store._retry, id); continue }
             var text = Note.serialize(n)
-            _written[id] = text
+            _learn(id, text)
             v.setText(text)
         }
         _dirty = ({})
@@ -106,23 +119,44 @@ Item {
         delete _dirty[id]
         run(["rm", "-f", "--", notesDir + "/" + id + ".md"])
     }
+    // Deleting writes the note's latest text straight into the trash (a fresh
+    // file, so the 30 days count from now), then removes the live file.
     function trash(id) {
         var n = find(id)
         if (!n) return
-        flush()
+        saveSoon.stop()
+        delete _dirty[id]
+        var g = Object.assign({}, _gone); g[id] = true; _gone = g
         _drop(id)
         trashed = [n].concat(trashed.filter(function (t) { return t.id !== id }))
-        run(["mv", "-f", "--", notesDir + "/" + id + ".md", trashDir + "/" + id + ".md"])
+        _writeThen(trashDir + "/" + id + ".md", Note.serialize(n), ["rm", "-f", "--", notesDir + "/" + id + ".md"])
     }
     function restore(id) {
         var n = null
         for (var i = 0; i < trashed.length; i++) if (trashed[i].id === id) n = trashed[i]
         if (!n) return
         trashed = trashed.filter(function (t) { return t.id !== id })
-        n.folded = false
-        _replace(n)
-        run(["mv", "-f", "--", trashDir + "/" + id + ".md", notesDir + "/" + id + ".md"])
-        Qt.callLater(function () { store._markDirty(id, true) })
+        var g = Object.assign({}, _gone); delete g[id]; _gone = g
+        var c = JSON.parse(JSON.stringify(n)); c.folded = false
+        c = Note.sanitize(c)
+        _learn(id, Note.serialize(c))
+        _replace(c)
+        _writeThen(notesDir + "/" + id + ".md", Note.serialize(c), ["rm", "-f", "--", trashDir + "/" + id + ".md"])
+    }
+    // One-shot atomic write; `after` runs only once the file is safely saved.
+    Component {
+        id: oneShot
+        FileView {
+            property var after: null
+            atomicWrites: true
+            printErrors: false
+            onSaved: { if (after) store.run(after); destroy() }
+            onSaveFailed: { console.warn("omalayer: could not write", path); destroy() }
+        }
+    }
+    function _writeThen(path, text, after) {
+        var w = oneShot.createObject(store, { path: path, after: after })
+        w.setText(text)
     }
     function purge(id) {
         trashed = trashed.filter(function (t) { return t.id !== id })
@@ -135,29 +169,31 @@ Item {
 
     // ------------------------------------------------------------ one view per note
     Instantiator {
-        model: store.ids
+        model: viewIds
         delegate: FileView {
             id: view
-            required property string modelData
-            path: store.notesDir + "/" + modelData + ".md"
+            required property string noteId
+            path: store.notesDir + "/" + noteId + ".md"
             atomicWrites: true
             watchChanges: true
             printErrors: false
             onFileChanged: reload()
-            onLoaded: store._fromDisk(modelData, text())
-            Component.onCompleted: { var v = store._views; v[modelData] = view; store._views = v }
-            Component.onDestruction: { var v = store._views; if (v[modelData] === view) delete v[modelData] }
+            onLoaded: store._fromDisk(noteId, text())
+            Component.onCompleted: { var v = store._views; v[noteId] = view; store._views = v }
+            Component.onDestruction: { var v = store._views; if (v[noteId] === view) delete v[noteId] }
         }
     }
 
     function _fromDisk(id, text) {
-        if (_written[id] === text) return
         var parsed = Note.parse(text)
-        if (!parsed || parsed.id !== id) return
+        if (!parsed || parsed.id !== id || _gone[id]) return
         var mine = find(id)
         if (!mine) return
-        if (Note.serialize(mine) === text) return
-        if (editing === id && parsed.body !== mine.body) {
+        if (Note.serialize(mine) === text) { _learn(id, text); return }
+        var verdict = Note.diskVerdict({ text: text, known: _known[id], editing: editing === id, bodyDiffers: parsed.body !== mine.body })
+        _learn(id, text)
+        if (verdict === "ignore") return
+        if (verdict === "conflict") {
             // Typed here, changed there: keep both.
             var copy = JSON.parse(JSON.stringify(parsed))
             copy.id = id + "-conflict-" + Date.now()
@@ -178,7 +214,7 @@ Item {
         id: scan
         command: ["sh", "-c",
             'mkdir -p "$1" "$2" && find "$2" -maxdepth 1 -name "*.md" -mtime +30 -delete; '
-            + 'for d in "$1" "$2"; do for f in "$d"/*.md; do [ -f "$f" ] || continue; printf "\\036%s\\037" "$d"; cat -- "$f"; done; done',
+            + 'for d in "$1" "$2"; do for f in "$d"/*.md; do [ -f "$f" ] || continue; b=${f##*/}; printf "\\036%s/%s\\037" "$d" "${b%.md}"; cat -- "$f"; done; done',
             "sh", store.notesDir, store.trashDir]
         stdout: StdioCollector { onStreamFinished: store._scanned(text) }
         onExited: if (store.rescanAgain) { store.rescanAgain = false; running = true }
@@ -190,11 +226,14 @@ Item {
             var c = chunks[i]
             var sep = c.indexOf("\x1f")
             if (sep < 0) continue
-            var dir = c.slice(0, sep)
+            var where = c.slice(0, sep)
+            var slash = where.lastIndexOf("/")
+            var dir = where.slice(0, slash), file = where.slice(slash + 1)
             var n = Note.parse(c.slice(sep + 1))
-            if (!n) continue
+            if (!n || n.id !== file) continue           // the id must be the file's own name
             if (dir === store.trashDir) dead.push(n)
-            else { live.push(n); seen[n.id] = true }
+            else if (_gone[n.id]) run(["rm", "-f", "--", store.notesDir + "/" + n.id + ".md"])   // a save that raced its delete
+            else { live.push(n); seen[n.id] = true; _learn(n.id, c.slice(sep + 1)) }
         }
         // Keep what is being typed, and notes not written yet.
         var merged = []

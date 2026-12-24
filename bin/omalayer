@@ -139,6 +139,7 @@ case "$cmd" in
     [[ -f $notes/$1.md ]] || { echo "no note $1" >&2; exit 1; }
     mkdir -p "$trash"
     mv -f -- "$notes/$1.md" "$trash/$1.md"
+    touch -- "$trash/$1.md"     # the 30 days count from the delete, not the last edit
     touch_index
     ;;
 

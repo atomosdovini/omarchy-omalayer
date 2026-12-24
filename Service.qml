@@ -279,7 +279,10 @@ Item {
     Commons.ShellIpc {
         target: "omalayer"
         // A note from a script or an agent: shown, never focused.
-        function add(text: string): string { return root.newNote(String(text || "").slice(0, 20000), null, true) }
+        function add(text: string): string {
+            var t = String(text || "").slice(0, 20000)
+            return t.trim() ? root.newNote(t, null, true) : ""
+        }
         function write(): void { root.newNote("") }
         function toggle(): void { root.toggleAll() }
         function overview(): void { root.toggleOverview() }

@@ -71,6 +71,8 @@ PanelWindow {
     onEditingChanged: {
         if (editing) { grabFocus = false; Qt.callLater(cardItem.focusEditor) }
     }
+    // made while its note is being edited (workspace switch, monitor change): load the text first
+    Component.onCompleted: if (editing) Qt.callLater(cardItem.focusEditor)
     Timer { id: ungrab; interval: 180; onTriggered: win.grabFocus = false }
 
     // ------------------------------------------------------------ card

@@ -13,6 +13,8 @@ omarchy plugin add https://github.com/atomosdovini/omarchy-omalayer --enable
 
 Press `SUPER + N` and start typing.
 
+Needs Omarchy 4.6 or later. No extra packages: it uses tools Omarchy already ships (`jq`, `wl-clipboard`, `git`, `xdg-open`, `notify-send`).
+
 ## Why another notes plugin
 
 Most sticky notes are a pile: every note, on every screen, all the time. OmaLayer adds the one thing they miss, **where a note belongs**:
@@ -127,7 +129,7 @@ Everything comes from events Hyprland already sends: workspace changes, the focu
 omarchy plugin remove io.github.atomosdovini.omalayer
 ```
 
-Your notes stay in `~/.local/share/omalayer/`. Delete that folder if you want them gone too.
+Your notes stay in `~/.local/share/omalayer/`. To remove everything, also delete `~/.config/omalayer/` (settings), `~/.local/state/omalayer/` (remembered projects) and the `~/.local/bin/omalayer` link if you made one.
 
 ## Contributing
 

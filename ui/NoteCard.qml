@@ -276,7 +276,7 @@ Item {
                     if (r.y < flick.contentY) flick.contentY = r.y
                     else if (r.y + r.height > flick.contentY + flick.height) flick.contentY = r.y + r.height - flick.height
                 }
-                onTextChanged: if (card.editing && text !== card.note.body) card.bodyEdited(text)
+                onTextChanged: if (card.editing && card.seeded && text !== card.note.body) card.bodyEdited(text)
                 Keys.onPressed: function (ev) {
                     var ctrl = ev.modifiers & Qt.ControlModifier
                     if (ev.key === Qt.Key_Escape) { ev.accepted = true; card.stopEdit() }
@@ -330,8 +330,11 @@ Item {
     readonly property bool typingHere: editor.activeFocus && editor.Window.active
 
     // Called by the host when editing begins, so the cursor lands at the end.
+    property bool seeded: false     // the editor holds this note's text (never type over an empty one)
+    onEditingChanged: if (!editing) seeded = false
     function focusEditor() {
         editor.text = card.note.body
+        card.seeded = true
         editor.cursorPosition = editor.text.length
         editor.forceActiveFocus()
     }

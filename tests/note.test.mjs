@@ -80,3 +80,28 @@ test("smartPaste fences code, leaves prose and code inside a fence alone", () =>
   assert.equal(Note.smartPaste("```\n", code), code)
   assert.equal(Note.smartPaste("", "just some words"), "just some words")
 })
+
+test("parse rejects ids that are not safe file names", () => {
+  const body = (id) => `---\nid: ${id}\ncontext: global\n---\nhi`
+  assert.equal(Note.parse(body("../../../code/proj/README")), null)
+  assert.equal(Note.parse(body("a/b")), null)
+  assert.equal(Note.parse(body("a b")), null)
+  assert.equal(Note.parse(body("20261224-100001-gro1")).id, "20261224-100001-gro1")
+  assert.equal(Note.parse(body("20261224-100001-gro1-conflict-1798124661189")).id, "20261224-100001-gro1-conflict-1798124661189")
+})
+
+test("diskVerdict ignores our own writes and stale reloads, keeps outside edits", () => {
+  const known = ["OLD", "NEW"]
+  assert.equal(Note.diskVerdict({ text: "NEW", known, editing: false, bodyDiffers: true }), "ignore")
+  assert.equal(Note.diskVerdict({ text: "OLD", known, editing: false, bodyDiffers: true }), "ignore")
+  assert.equal(Note.diskVerdict({ text: "OUTSIDE", known, editing: false, bodyDiffers: true }), "replace")
+  assert.equal(Note.diskVerdict({ text: "OUTSIDE", known, editing: true, bodyDiffers: true }), "conflict")
+  assert.equal(Note.diskVerdict({ text: "OUTSIDE", known, editing: true, bodyDiffers: false }), "replace")
+})
+
+test("remember keeps the last few texts per note", () => {
+  let k = []
+  for (const t of ["a", "b", "c", "d", "e", "f"]) k = Note.remember(k, t)
+  assert.deepEqual(plain(k), ["c", "d", "e", "f"])
+  assert.deepEqual(plain(Note.remember(["a", "b"], "a")), ["b", "a"])
+})

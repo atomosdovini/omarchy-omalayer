@@ -52,3 +52,13 @@ test("cli export then import round-trips", () => {
   const plain = path.join(tmp, "plain.md"); fs.writeFileSync(plain, "just text")
   assert.match(run(["import", plain]), /imported 1/)
 })
+
+test("cli rm dates the trash copy from the delete, so the 30 days start now", () => {
+  const id = run(["new", "--global", "old note"]).trim()
+  const f = path.join(tmp, "omalayer/notes", id + ".md")
+  const old = new Date(Date.now() - 40 * 86400e3)
+  fs.utimesSync(f, old, old)
+  run(["rm", id])
+  const age = Date.now() - fs.statSync(path.join(tmp, "omalayer/trash", id + ".md")).mtimeMs
+  assert.ok(age < 60e3, "trash mtime is fresh")
+})

@@ -87,6 +87,24 @@ function serialize(note) {
     return out + "---\n" + n.body
 }
 
+// Ids name files: letters, digits and dashes only (no paths, no dots).
+function validId(id) { return /^[A-Za-z0-9-]{1,80}$/.test(String(id || "")) }
+
+// What to do with a note file just read from disk. `known` holds the texts
+// this session already read or wrote for it: seeing one again is our own
+// echo or a stale reload, never news.
+function diskVerdict(o) {
+    if ((o.known || []).indexOf(o.text) >= 0) return "ignore"
+    if (o.editing && o.bodyDiffers) return "conflict"
+    return "replace"
+}
+
+function remember(known, text) {
+    var k = (known || []).filter(function (t) { return t !== text })
+    k.push(text)
+    return k.slice(-4)
+}
+
 function parse(text) {
     text = String(text || "")
     if (text.indexOf("---\n") !== 0) return null
@@ -102,7 +120,7 @@ function parse(text) {
         var m = /^([a-z]+):\s?(.*)$/.exec(lines[i])
         if (m) raw[m[1]] = m[2]
     }
-    if (!raw.id) return null
+    if (!raw.id || !validId(raw.id)) return null
     var c = String(raw.context || "global")
     var sp = c.indexOf(" ")
     raw.context = sp < 0 ? { kind: c, value: "" } : { kind: c.slice(0, sp), value: c.slice(sp + 1) }
