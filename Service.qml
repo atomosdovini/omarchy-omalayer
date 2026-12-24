@@ -214,7 +214,8 @@ Item {
 
     // ------------------------------------------------------------ first run
     function maybeWelcome() {
-        if (!store.stateReady) { Qt.callLater(root.maybeWelcome); return }
+        // wait until the state is read and we know which monitor has focus
+        if (!store.stateReady || !desk.focusedMonitor || !root.screenNamed(desk.focusedMonitor)) { welcomeRetry.restart(); return }
         if (store.state.welcomed) return
         store.setState("welcomed", true)
         if (store.notes.length) return
@@ -226,6 +227,8 @@ Item {
             body: "# Welcome to OmaLayer\n\nNotes that live where you work.\n\n- [ ] **SUPER + N** — new note, here\n- [ ] **Esc** — fold it into the edge\n- [ ] **SUPER + ALT + N** — show / fold notes\n- [ ] **SUPER + ALT + O** — overview & search\n- [ ] Click the chip up top to pin a note to this workspace, app or git project\n\nDelete me when you're done ×"
         })
     }
+
+    Timer { id: welcomeRetry; interval: 200; onTriggered: root.maybeWelcome() }
 
     // ------------------------------------------------------------ surfaces
     Variants {

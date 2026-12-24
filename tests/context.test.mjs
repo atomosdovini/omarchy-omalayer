@@ -66,3 +66,10 @@ test("label is short and readable", () => {
   assert.equal(C.label({ kind: "workspace", value: "special:scratch" }), "scratch")
   assert.equal(C.label({ kind: "global" }), "everywhere")
 })
+
+test("label shows Omarchy's per-monitor workspace number, as the bar does", () => {
+  assert.equal(C.label({ kind: "workspace", value: "13" }), "workspace 3")
+  assert.equal(C.label({ kind: "workspace", value: "20" }), "workspace 10")
+  assert.equal(C.label({ kind: "workspace", value: "10" }), "workspace 10")
+  assert.equal(C.label({ kind: "workspace", value: "work" }), "workspace work")
+})

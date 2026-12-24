@@ -81,6 +81,11 @@ function label(ctx) {
     if (!ctx || !ctx.kind || ctx.kind === "global") return "everywhere"
     var v = String(ctx.value || "")
     if (ctx.kind === "project") return v.replace(/\/+$/, "").split("/").pop() || v
-    if (ctx.kind === "workspace") return v.indexOf("special:") === 0 ? v.slice(8) : "workspace " + v
+    if (ctx.kind === "workspace") {
+        if (v.indexOf("special:") === 0) return v.slice(8)
+        // Omarchy gives each monitor a block of ten ids (11-20, 21-30...) and the bar shows 1-10
+        var n = /^[0-9]+$/.test(v) ? parseInt(v, 10) : 0
+        return "workspace " + (n > 10 ? ((n - 1) % 10) + 1 : v)
+    }
     return v
 }
