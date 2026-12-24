@@ -6,10 +6,16 @@
   "author": "atomosdovini",
   "license": "MIT",
   "repository": "https://github.com/atomosdovini/omarchy-omalayer",
-  "description": "Contextual sticky notes for Omarchy. Notes that belong to a workspace, an app or a git project appear when you get there, fold into magnetic edge tabs, and live as plain Markdown files. SUPER+N to write.",
-  "kinds": ["service", "bar-widget"],
+  "description": "Sticky notes that know where you are. A note belongs to a workspace, an app or a git repo and shows up when you get there; Esc folds it into a magnetic edge tab. Markdown, code blocks with copy, a searchable overview, plain local files. SUPER+N to write. · PT: Notas adesivas que sabem onde você está: por workspace, app ou repositório git, com abas magnéticas na borda, Markdown e busca.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
   "keepLoaded": true,
-  "entryPoints": { "service": "Service.qml", "barWidget": "BarWidget.qml" },
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
   "barWidget": {
     "displayName": "OmaLayer",
     "description": "Notes in this context; click for the overview, middle-click for a new note",

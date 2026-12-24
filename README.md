@@ -5,6 +5,8 @@
 <p align="center"><b>Your thoughts, right where you need them.</b><br>
 Contextual sticky notes for <a href="https://omarchy.org">Omarchy</a>. A note belongs to a workspace, an app or a git project, and it shows up when you get there.</p>
 
+<p align="center"><a href="https://atomosdovini.github.io/omarchy-omalayer/"><b>Website and interactive demo</b></a> · <a href="README.pt-BR.md">Leia em português</a></p>
+
 <p align="center"><img src="docs/media/demo.gif" alt="SUPER+N opens a note tied to the repo, pasted code becomes a code block, Esc folds it into an edge tab, switching workspaces swaps the notes, SUPER+ALT+O searches them all"></p>
 
 ```sh
