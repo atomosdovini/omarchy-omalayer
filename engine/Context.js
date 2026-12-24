@@ -1,0 +1,86 @@
+.pragma library
+
+// Which notes belong on screen right now, and where.
+//
+// env = {
+//   monitors: [names], focusedMonitor, workspaceByMonitor: { mon: wsName },
+//   app: focused window class, isTerminal, projectByWorkspace: { ws: gitRoot }
+// }
+
+function key(ctx) {
+    if (!ctx || !ctx.kind || ctx.kind === "global") return "global"
+    return ctx.kind + ":" + (ctx.value || "")
+}
+
+function focusedWorkspace(env) {
+    return (env.workspaceByMonitor || {})[env.focusedMonitor] || ""
+}
+
+function visible(notes, env) {
+    var out = []
+    var mons = env.monitors || []
+    var wsMap = env.workspaceByMonitor || {}
+    var projects = env.projectByWorkspace || {}
+    var fallback = env.focusedMonitor || mons[0] || ""
+    for (var i = 0; i < notes.length; i++) {
+        var n = notes[i]
+        if (!n || n.mode === "window") continue
+        var c = n.context || {}
+        if (c.kind === "workspace" || c.kind === "project") {
+            for (var j = 0; j < mons.length; j++) {
+                var ws = wsMap[mons[j]]
+                if (!ws) continue
+                if (c.kind === "workspace" ? ws === c.value : projects[ws] === c.value)
+                    out.push({ note: n, monitor: mons[j] })
+            }
+        } else if (c.kind === "app") {
+            if (env.app && env.app === c.value) out.push({ note: n, monitor: fallback })
+        } else {
+            out.push({ note: n, monitor: mons.indexOf(n.monitor) >= 0 ? n.monitor : fallback })
+        }
+    }
+    return out
+}
+
+function rememberProject(map, ws, root) {
+    var next = {}
+    for (var k in map) if (k !== ws) next[k] = map[k]
+    if (root) next[ws] = root
+    return next
+}
+
+function available(env) {
+    var ws = focusedWorkspace(env)
+    var proj = (env.projectByWorkspace || {})[ws]
+    return {
+        global: { kind: "global", value: "" },
+        workspace: ws ? { kind: "workspace", value: ws } : null,
+        app: env.app ? { kind: "app", value: env.app } : null,
+        project: proj ? { kind: "project", value: proj } : null
+    }
+}
+
+function forNew(env) {
+    var a = available(env)
+    if (env.isTerminal && a.project) return a.project
+    return a.workspace || a.global
+}
+
+var cycleOrder = ["global", "workspace", "app", "project"]
+function cycle(ctx, env) {
+    var a = available(env)
+    var i = cycleOrder.indexOf(ctx && ctx.kind ? ctx.kind : "global")
+    for (var s = 1; s <= cycleOrder.length; s++) {
+        var cand = a[cycleOrder[(i + s) % cycleOrder.length]]
+        if (cand) return cand
+    }
+    return a.global
+}
+
+function label(ctx) {
+    if (!ctx || !ctx.kind || ctx.kind === "global") return "everywhere"
+    var v = String(ctx.value || "")
+    if (ctx.kind === "project") return v.replace(/\/+$/, "").split("/").pop() || v
+    if (ctx.kind === "workspace") return v.indexOf("special:") === 0 ? v.slice(8) : "workspace " + v
+    return v
+}
