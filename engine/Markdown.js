@@ -12,7 +12,7 @@ function esc(s) {
 
 function safeLink(url) { return /^(https?:\/\/[^\s"'<>]+|mailto:[^\s"'<>]+)$/i.test(String(url)) }
 
-var KEYWORDS = /^(const|let|var|function|return|if|else|for|while|import|from|export|class|def|fn|pub|struct|impl|use|async|await|true|false|null|None|nil|self|this|new|in|of|try|catch|then|do|done|fi|echo|sudo|local|package|type|interface)$/
+var KEYWORDS = /^(const|let|var|function|return|if|else|for|while|import|from|export|class|def|fn|pub|struct|impl|use|async|await|true|false|null|None|nil|self|this|new|in|of|try|catch|then|do|done|fi|echo|local|package|type|interface)$/
 
 function highlight(line, th) {
     var out = "", i = 0, n = line.length

@@ -153,7 +153,7 @@ function looksLikeCode(t) {
     for (var i = 0; i < lines.length; i++) {
         var l = lines[i]
         if (/[{};=]\s*$/.test(l) || /^\s{2,}\S/.test(l) || /[A-Za-z_$][\w$.]*\([^)]*\)\s*;?\s*$/.test(l)
-                || /^\s*(def|fn|func|function|const|let|var|import|export|from|class|if|for|while|return|await|async|pub|use|#include|\$|sudo|git|npm|pnpm|yarn|cargo|cd|ls|docker|kubectl)\b/.test(l)
+                || /^\s*(def|fn|func|function|const|let|var|import|export|from|class|if|for|while|return|await|async|pub|use|#include|\$|git|npm|pnpm|yarn|cargo|cd|ls|docker|kubectl)\b/.test(l)
                 || /^\s*[}\])]/.test(l)) hits++
     }
     return hits >= Math.max(1, Math.ceil(lines.length * 0.6))
