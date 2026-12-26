@@ -65,6 +65,9 @@ body_of() { awk 'n>=2{print; next} /^---$/{n++}' "$1"; }
 title_of() {
   body_of "$1" | grep -v '^\s*```' | sed -E 's/^\s*(#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|>\s+)//; s/[*_`]//g' | grep -m1 -v '^\s*$' || true
 }
+# Same rule as the shell's scanner: a regular file (never a symlink) of at most 256 KiB.
+max_note_bytes=${OMALAYER_MAX_NOTE_BYTES:-262144}
+note_ok() { [[ -f $1 && ! -L $1 ]] && (($(stat -c %s -- "$1" 2>/dev/null || echo $((max_note_bytes + 1))) <= max_note_bytes)); }
 valid_id() { [[ $1 =~ ^[A-Za-z0-9-]+$ ]] || { echo "not a note id: $1" >&2; exit 2; }; }
 shell_call() { omarchy-shell omalayer "$@" >/dev/null 2>&1 || echo "OmaLayer is not running in the shell (is the plugin enabled?)" >&2; }
 
@@ -89,7 +92,7 @@ case "$cmd" in
         *) break ;;
       esac
     done
-    if [[ ${1:-} == - ]]; then text=$(cat; printf x); text=${text%x}; else text="$*"; fi
+    if [[ ${1:-} == - ]]; then text=$(head -c "$max_note_bytes"; printf x); text=${text%x}; else text="$*"; fi
     [[ -n ${text//[[:space:]]/} ]] || { echo "nothing to write: omalayer new \"text\"  or  echo text | omalayer new -" >&2; exit 2; }
     if [[ -z $ctx ]]; then
       if root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ $root != "$HOME" ]]; then ctx="project $root"; else ctx="global"; fi
@@ -102,7 +105,8 @@ case "$cmd" in
 
   list)
     shopt -s nullglob
-    files=("$notes"/*.md)
+    files=()
+    for f in "$notes"/*.md; do note_ok "$f" && files+=("$f"); done
     if [[ ${1:-} == --json ]]; then
       for f in "${files[@]}"; do
         jq -n --arg id "$(field "$f" id)" --arg context "$(field "$f" context)" --arg mode "$(field "$f" mode)" \
@@ -119,7 +123,7 @@ case "$cmd" in
   get)
     [[ -n ${1:-} ]] || { echo "omalayer get <id>" >&2; exit 2; }
     valid_id "$1"
-    [[ -f $notes/$1.md ]] || { echo "no note $1" >&2; exit 1; }
+    note_ok "$notes/$1.md" || { echo "no note $1" >&2; exit 1; }
     body_of "$notes/$1.md"
     ;;
 
@@ -127,6 +131,7 @@ case "$cmd" in
     [[ $# -gt 0 ]] || { echo "omalayer search <words>" >&2; exit 2; }
     shopt -s nullglob
     for f in "$notes"/*.md; do
+      note_ok "$f" || continue
       if body_of "$f" | grep -qiF -- "$*"; then
         printf '%s\t%s\n' "$(field "$f" id)" "$(field "$f" context)  ·  $(title_of "$f")"
       fi
@@ -148,7 +153,7 @@ case "$cmd" in
     mkdir -p -- "$1"
     shopt -s nullglob
     n=0
-    for f in "$notes"/*.md; do cp -- "$f" "$1/"; n=$((n + 1)); done
+    for f in "$notes"/*.md; do note_ok "$f" || continue; cp -- "$f" "$1/"; n=$((n + 1)); done
     echo "exported $n notes to $1"
     ;;
 
@@ -158,7 +163,7 @@ case "$cmd" in
     if [[ -d $1 ]]; then srcs=("$1"/*.md); else srcs=("$1"); fi
     n=0
     for f in "${srcs[@]}"; do
-      [[ -f $f ]] || continue
+      note_ok "$f" || { echo "skipped $f (not a regular file, or over 256 KiB)" >&2; continue; }
       if [[ $(head -n1 "$f") == --- ]] && id=$(field "$f" id) && [[ $id =~ ^[A-Za-z0-9-]+$ ]] && [[ ! -e $notes/$id.md ]]; then
         mkdir -p "$notes"; cp -- "$f" "$notes/$id.md"          # an OmaLayer export: keep it whole
       else

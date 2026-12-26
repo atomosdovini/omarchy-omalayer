@@ -20,7 +20,7 @@ Item {
 
     readonly property string pluginDir: decodeURIComponent(String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, ""))
 
-    Store { id: store; onLoaded: root.maybeWelcome() }
+    Store { id: store; binDir: root.pluginDir + "/bin"; onLoaded: root.maybeWelcome() }
     Desk { id: desk; store: store; binDir: root.pluginDir + "/bin" }
     Theme { id: theme; look: store.settings.look }
     readonly property alias store: store

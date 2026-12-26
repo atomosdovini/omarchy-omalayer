@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# omalayer-scan: print OmaLayer's note files for the shell, with hard limits.
+#
+#   omalayer-scan NOTES_DIR TRASH_DIR    every note, then every deleted note
+#   omalayer-scan --one FILE             one note (for the live-reload watcher)
+#
+# Each note is printed as \036<dir>/<id>\037<contents>. Only regular files
+# are read: symlinks, FIFOs and devices are skipped, so a link to a large or
+# endless file cannot reach the shell. Limits (newest files win):
+#   a note          OMALAYER_MAX_NOTE_BYTES  (default 256 KiB, larger files are skipped)
+#   notes           OMALAYER_MAX_NOTES       (default 2000)  and 32 MiB in total
+#   deleted notes   OMALAYER_MAX_TRASH       (default 500)   and 8 MiB in total
+set -u
+max_bytes=${OMALAYER_MAX_NOTE_BYTES:-262144}
+max_notes=${OMALAYER_MAX_NOTES:-2000}
+max_trash=${OMALAYER_MAX_TRASH:-500}
+budget_notes=${OMALAYER_NOTES_BUDGET:-33554432}
+budget_trash=${OMALAYER_TRASH_BUDGET:-8388608}
+
+readable() { [[ -f $1 && ! -L $1 ]] && (($(stat -c %s -- "$1" 2>/dev/null || echo $((max_bytes + 1))) <= max_bytes)); }
+
+if [[ ${1:-} == --one ]]; then
+  readable "${2:?file}" || exit 1
+  exec head -c "$max_bytes" -- "$2"
+fi
+
+notes=${1:?notes dir} trash=${2:?trash dir}
+mkdir -p -- "$notes" "$trash"
+find "$trash" -maxdepth 1 -type f -name '*.md' -mtime +30 -delete 2>/dev/null
+
+emit() { # dir max-files byte-budget
+  local dir=$1 b f
+  find "$dir" -maxdepth 1 -type f -name '*.md' -size -"$((max_bytes + 1))"c -printf '%T@\t%s\t%f\n' 2>/dev/null |
+    sort -rn |
+    awk -F'\t' -v max="$2" -v budget="$3" 'n < max && sum + $2 <= budget { n++; sum += $2; print $3 }' |
+    while IFS= read -r b; do
+      f=$dir/$b
+      readable "$f" || continue
+      printf '\036%s/%s\037' "$dir" "${b%.md}"
+      head -c "$max_bytes" -- "$f"
+    done
+}
+emit "$notes" "$max_notes" "$budget_notes"
+emit "$trash" "$max_trash" "$budget_trash"

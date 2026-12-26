@@ -23,6 +23,8 @@ Item {
     readonly property string notesDir: dataDir + "/notes"
     readonly property string trashDir: dataDir + "/trash"
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/omalayer"
+    // where omalayer-scan lives; it reads note files with size and count limits
+    property string binDir: ""
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/omalayer"
 
     property var notes: []          // live notes, Note objects
@@ -177,11 +179,28 @@ Item {
             atomicWrites: true
             watchChanges: true
             printErrors: false
-            onFileChanged: reload()
-            onLoaded: store._fromDisk(noteId, text())
+            preload: false                       // never read here: omalayer-scan reads with limits
+            blockAllReads: true
+            onFileChanged: store._readOne(noteId)
             Component.onCompleted: { var v = store._views; v[noteId] = view; store._views = v }
             Component.onDestruction: { var v = store._views; if (v[noteId] === view) delete v[noteId] }
         }
+    }
+
+    // A changed note file is read through omalayer-scan --one: regular files
+    // only, never a symlink, and nothing over the size limit.
+    Component {
+        id: readOneProc
+        Process {
+            property string noteId
+            stdout: StdioCollector { onStreamFinished: if (text.length) store._fromDisk(noteId, text) }
+            onExited: destroy()
+        }
+    }
+    function _readOne(id) {
+        if (!Note.validId(id) || !binDir) return
+        var p = readOneProc.createObject(store, { noteId: id, command: [binDir + "/omalayer-scan", "--one", notesDir + "/" + id + ".md"] })
+        p.running = true
     }
 
     function _fromDisk(id, text) {
@@ -212,10 +231,8 @@ Item {
     property bool rescanAgain: false
     Process {
         id: scan
-        command: ["sh", "-c",
-            'mkdir -p "$1" "$2" && find "$2" -maxdepth 1 -name "*.md" -mtime +30 -delete; '
-            + 'for d in "$1" "$2"; do for f in "$d"/*.md; do [ -f "$f" ] || continue; b=${f##*/}; printf "\\036%s/%s\\037" "$d" "${b%.md}"; cat -- "$f"; done; done',
-            "sh", store.notesDir, store.trashDir]
+        // regular files only, size, count and total limits: see bin/omalayer-scan
+        command: [store.binDir + "/omalayer-scan", store.notesDir, store.trashDir]
         stdout: StdioCollector { onStreamFinished: store._scanned(text) }
         onExited: if (store.rescanAgain) { store.rescanAgain = false; running = true }
     }

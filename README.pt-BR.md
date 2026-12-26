@@ -57,7 +57,7 @@ O OmaLayer registra as teclas enquanto roda, e só as que estiverem livres. Se a
 
 ## Suas notas são arquivos simples
 
-Cada nota é um arquivo Markdown em `~/.local/share/omalayer/notes/`, com um cabeçalho curto dizendo onde ela mora e onde fica na tela. Edite no seu editor e a nota na tela atualiza. Faça backup, sincronize ou dê grep como quiser. Nada sai da sua máquina: sem conta, sem nuvem, sem telemetria.
+Cada nota é um arquivo Markdown em `~/.local/share/omalayer/notes/` (arquivos comuns de até 256 KiB; links simbólicos são ignorados), com um cabeçalho curto dizendo onde ela mora e onde fica na tela. Edite no seu editor e a nota na tela atualiza. Faça backup, sincronize ou dê grep como quiser. Nada sai da sua máquina: sem conta, sem nuvem, sem telemetria.
 
 Salva o tempo todo: num travamento, no máximo o último quarto de segundo de digitação fica em risco. A gravação é atômica. Se uma nota mudar no disco enquanto você digita nela, sua versão vale e a outra vira uma nota *conflict* separada, então nada se perde.
 

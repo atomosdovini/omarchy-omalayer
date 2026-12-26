@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-25)
+
+- Note files are read with hard limits: only regular files (never a symlink, FIFO or device), at most 256 KiB per note, at most 2000 notes / 32 MiB and 500 deleted notes / 8 MiB, newest first. A huge or linked file can no longer exhaust the shell's memory. Reading moved to `bin/omalayer-scan`; the live-reload watcher and the CLI use the same rules.
+- Website with an interactive demo, Portuguese README, bilingual store description.
+
 ## 0.1.1
 
 - Smooth dragging and folding: the notes of a screen now share one layer that never moves or resizes, so a note no longer jumps while you drag it or open it from its tab. Dropping a note glides it onto the edge it snaps to.

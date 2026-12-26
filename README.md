@@ -66,7 +66,7 @@ OmaLayer binds its keys while it runs, and only keys that are free. If one of th
 
 ## Your notes are plain files
 
-Each note is a Markdown file in `~/.local/share/omalayer/notes/`, with a short header for where it lives and where it sits on screen. Edit one in your editor and the note on screen updates. Back them up, sync them or grep them however you like. Nothing leaves your machine, and there are no accounts, no cloud and no telemetry.
+Each note is a Markdown file in `~/.local/share/omalayer/notes/` (regular files of up to 256 KiB; symlinks are ignored), with a short header for where it lives and where it sits on screen. Edit one in your editor and the note on screen updates. Back them up, sync them or grep them however you like. Nothing leaves your machine, and there are no accounts, no cloud and no telemetry.
 
 Saving is continuous: at most the last quarter second of typing is at risk on a crash. Files are written atomically. If a note changes on disk while you're typing in it, your version wins and the other one is kept as a separate *conflict* note, so nothing is lost.
 
