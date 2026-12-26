@@ -99,3 +99,15 @@ function parseProject(text, terminalClasses) {
     if ((terminalClasses || []).indexOf(parts[1].toLowerCase()) < 0) return null
     return { ws: parts[0], root: parts.slice(2).join("\t").trim() }
 }
+
+// Remembered projects from state.json: only absolute folders survive, so a
+// value left by an older version (or edited by hand) can't become a context.
+function cleanProjects(raw) {
+    var out = {}
+    if (!raw || typeof raw !== "object") return out
+    for (var ws in raw) {
+        var v = raw[ws]
+        if (typeof v === "string" && v.charAt(0) === "/" && v.indexOf("\t") < 0 && v.indexOf("\n") < 0) out[ws] = v
+    }
+    return out
+}

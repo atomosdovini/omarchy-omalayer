@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../engine/Note.js" as Note
 import "../engine/Settings.js" as Settings
+import "../engine/Context.js" as Context
 
 // Persistence.
 //   $XDG_DATA_HOME/omalayer/notes/<id>.md   one Markdown file per note
@@ -308,7 +309,7 @@ Item {
             var raw = null
             try { raw = JSON.parse(text()) } catch (e) { raw = null }
             if (raw && typeof raw === "object") {
-                store.state = { projects: raw.projects && typeof raw.projects === "object" ? raw.projects : {}, welcomed: raw.welcomed === true }
+                store.state = { projects: Context.cleanProjects(raw.projects), welcomed: raw.welcomed === true }
                 store.stateWritable = true
             } else if (text().trim() === "") store.stateWritable = true
             else console.warn("omalayer: state.json does not parse; leaving it alone this session")

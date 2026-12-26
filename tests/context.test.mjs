@@ -80,3 +80,9 @@ test("parseProject keeps the workspace the terminal is on, not the one focused l
   assert.equal(C.parseProject("22\tfirefox\t/home/u/x\n", ["alacritty"]), null)
   assert.equal(C.parseProject("", ["alacritty"]), null)
 })
+
+test("cleanProjects keeps only absolute folders, drops stale raw lookups", () => {
+  const C = load("Context.js")
+  assert.equal(JSON.stringify(C.cleanProjects({ "1": "/home/a/repo", "3": "3\tgoogle-chrome", "5": "", "7": "relative/x", "9": 4 })), '{"1":"/home/a/repo"}')
+  assert.equal(JSON.stringify(C.cleanProjects(null)), "{}")
+})
