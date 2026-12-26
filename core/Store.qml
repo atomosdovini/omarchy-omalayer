@@ -188,19 +188,38 @@ Item {
         }
     }
 
-    // A changed note file is read through omalayer-scan --one: regular files
-    // only, never a symlink, and nothing over the size limit.
+    // A changed note file is read through omalayer-scan --one (regular files
+    // only, size limit, checked through the open descriptor). One reader per
+    // note, at most four at once, each killed after 3 s; only a run that
+    // finished (ends with the marker) is used.
+    property var _readers: Note.readQueue(4)
     Component {
         id: readOneProc
         Process {
+            id: reader
             property string noteId
-            stdout: StdioCollector { onStreamFinished: if (text.length) store._fromDisk(noteId, text) }
-            onExited: destroy()
+            property string got: ""
+            property bool streamDone: false
+            property int code: -1
+            stdout: StdioCollector { onStreamFinished: { reader.got = text; reader.streamDone = true; reader.settle() } }
+            onExited: function (exitCode) { reader.code = exitCode; reader.settle() }
+            // exit and end of output can arrive in either order
+            function settle() {
+                if (!streamDone || code < 0) return
+                var body = code === 0 ? Note.complete(got) : null
+                if (body) store._fromDisk(noteId, body)
+                var next = store._readers.finished(noteId)
+                if (next) store._startRead(next)
+                destroy()
+            }
         }
     }
     function _readOne(id) {
         if (!Note.validId(id) || !binDir) return
-        var p = readOneProc.createObject(store, { noteId: id, command: [binDir + "/omalayer-scan", "--one", notesDir + "/" + id + ".md"] })
+        if (_readers.request(id)) _startRead(id)
+    }
+    function _startRead(id) {
+        var p = readOneProc.createObject(store, { noteId: id, command: ["timeout", "-k", "1", "3", binDir + "/omalayer-scan", "--one", notesDir + "/" + id + ".md"] })
         p.running = true
     }
 
@@ -233,9 +252,22 @@ Item {
     Process {
         id: scan
         // regular files only, size, count and total limits: see bin/omalayer-scan
-        command: [store.binDir + "/omalayer-scan", store.notesDir, store.trashDir]
-        stdout: StdioCollector { onStreamFinished: store._scanned(text) }
-        onExited: if (store.rescanAgain) { store.rescanAgain = false; running = true }
+        // run under a deadline; output without the completion marker is dropped
+        command: ["timeout", "-k", "2", "20", store.binDir + "/omalayer-scan", store.notesDir, store.trashDir]
+        property string got: ""
+        property bool streamDone: false
+        property int code: -1
+        onStarted: { got = ""; streamDone = false; code = -1 }
+        stdout: StdioCollector { onStreamFinished: { scan.got = text; scan.streamDone = true; scan.settle() } }
+        onExited: function (exitCode) { scan.code = exitCode; scan.settle() }
+        function settle() {
+            if (!streamDone || code < 0) return
+            var out = code === 0 ? Note.complete(got) : null
+            got = ""; code = -1; streamDone = false
+            if (out !== null) store._scanned(out)
+            else { console.warn("omalayer: note scan did not finish in time; keeping the notes already loaded"); if (!store.ready) store.rescanAgain = true }
+            if (store.rescanAgain) { store.rescanAgain = false; running = true }
+        }
     }
     function _scanned(out) {
         var chunks = String(out).split("\x1e")

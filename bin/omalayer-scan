@@ -4,9 +4,14 @@
 #   omalayer-scan NOTES_DIR TRASH_DIR    every note, then every deleted note
 #   omalayer-scan --one FILE             one note (for the live-reload watcher)
 #
-# Each note is printed as \036<dir>/<id>\037<contents>. Only regular files
-# are read: symlinks, FIFOs and devices are skipped, so a link to a large or
-# endless file cannot reach the shell. Limits (newest files win):
+# Each note is printed as \036<dir>/<id>\037<contents>; a complete run ends
+# with \035, so the shell can tell a finished scan from one cut short (the
+# shell runs this under `timeout` and drops output without the marker).
+#
+# Only regular files are read. A file is opened once and checked through the
+# open descriptor: it must be a regular file, within the size limit, and the
+# same inode the path names right now, so a symlink, FIFO or device swapped
+# in after `find` is never read. Limits (newest files win):
 #   a note          OMALAYER_MAX_NOTE_BYTES  (default 256 KiB, larger files are skipped)
 #   notes           OMALAYER_MAX_NOTES       (default 2000)  and 32 MiB in total
 #   deleted notes   OMALAYER_MAX_TRASH       (default 500)   and 8 MiB in total
@@ -17,11 +22,27 @@ max_trash=${OMALAYER_MAX_TRASH:-500}
 budget_notes=${OMALAYER_NOTES_BUDGET:-33554432}
 budget_trash=${OMALAYER_TRASH_BUDGET:-8388608}
 
-readable() { [[ -f $1 && ! -L $1 ]] && (($(stat -c %s -- "$1" 2>/dev/null || echo $((max_bytes + 1))) <= max_bytes)); }
+# print_note FILE: print the file's contents if it passes every check, else fail.
+print_note() {
+  local f=$1 opened named
+  [[ -f $f && ! -L $f ]] || return 1          # cheap filter: never even open a link or a FIFO
+  exec 3<"$f" 2>/dev/null || return 1
+  opened=$(stat -L -c '%F|%s|%d:%i' /dev/fd/3 2>/dev/null)
+  named=$(stat -c '%d:%i' -- "$f" 2>/dev/null)  # lstat: a symlink has its own inode
+  if [[ ${opened%%|*} == "regular file" && ${opened##*|} == "$named" ]] \
+    && { local size=${opened#*|}; size=${size%%|*}; ((size <= max_bytes)); }; then
+    head -c "$max_bytes" <&3
+    exec 3<&-
+    return 0
+  fi
+  exec 3<&-
+  return 1
+}
 
 if [[ ${1:-} == --one ]]; then
-  readable "${2:?file}" || exit 1
-  exec head -c "$max_bytes" -- "$2"
+  print_note "${2:?file}" || exit 1
+  printf '\035'
+  exit 0
 fi
 
 notes=${1:?notes dir} trash=${2:?trash dir}
@@ -29,16 +50,15 @@ mkdir -p -- "$notes" "$trash"
 find "$trash" -maxdepth 1 -type f -name '*.md' -mtime +30 -delete 2>/dev/null
 
 emit() { # dir max-files byte-budget
-  local dir=$1 b f
+  local dir=$1 b
   find "$dir" -maxdepth 1 -type f -name '*.md' -size -"$((max_bytes + 1))"c -printf '%T@\t%s\t%f\n' 2>/dev/null |
     sort -rn |
     awk -F'\t' -v max="$2" -v budget="$3" 'n < max && sum + $2 <= budget { n++; sum += $2; print $3 }' |
     while IFS= read -r b; do
-      f=$dir/$b
-      readable "$f" || continue
       printf '\036%s/%s\037' "$dir" "${b%.md}"
-      head -c "$max_bytes" -- "$f"
+      print_note "$dir/$b" || true            # failed check: an empty chunk, which the shell ignores
     done
 }
 emit "$notes" "$max_notes" "$budget_notes"
 emit "$trash" "$max_trash" "$budget_trash"
+printf '\035'

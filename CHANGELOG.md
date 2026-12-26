@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 (2026-12-25)
+
+- Live reload is bounded: at most one reader per note (changes during a read coalesce into one more read), at most four at once, each under a 3 s deadline; the full scan runs under a 20 s deadline. Output is used only when the run finished (it ends with a completion marker), so a run cut short never replaces a note.
+- `omalayer-scan` opens each file once and checks the open descriptor (regular file, size, same inode as the path), so a symlink, FIFO or device swapped in after the listing is never read.
+
 ## 0.1.2 (2026-12-25)
 
 - Note files are read with hard limits: only regular files (never a symlink, FIFO or device), at most 256 KiB per note, at most 2000 notes / 32 MiB and 500 deleted notes / 8 MiB, newest first. A huge or linked file can no longer exhaust the shell's memory. Reading moved to `bin/omalayer-scan`; the live-reload watcher and the CLI use the same rules.

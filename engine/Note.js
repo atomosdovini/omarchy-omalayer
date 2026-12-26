@@ -185,3 +185,32 @@ function kind(note) {
     if (checks / total >= 0.5) return "checklist"
     return "text"
 }
+
+// Output of bin/omalayer-scan ends with \035 only when the run finished; a
+// run cut short by its deadline is not trusted (null).
+function complete(text) {
+    text = String(text || "")
+    return text.length && text.charAt(text.length - 1) === "\x1d" ? text.slice(0, -1) : null
+}
+
+// Live-reload readers: at most one per note (a change during a read asks for
+// exactly one more read), and at most `max` at once (the rest wait in order).
+// request(id) -> true when the caller should start a read now.
+// finished(id) -> the id to start next ("" for none); it counts as running.
+function readQueue(max) {
+    var running = {}, again = {}, waiting = [], count = 0
+    function start(id) { running[id] = true; count++; return id }
+    return {
+        request: function (id) {
+            if (running[id]) { again[id] = true; return false }
+            if (count >= max) { if (waiting.indexOf(id) < 0) waiting.push(id); return false }
+            start(id); return true
+        },
+        finished: function (id) {
+            if (running[id]) { delete running[id]; count-- }
+            if (again[id]) { delete again[id]; return start(id) }
+            while (waiting.length) { var next = waiting.shift(); if (!running[next]) return start(next) }
+            return ""
+        }
+    }
+}
